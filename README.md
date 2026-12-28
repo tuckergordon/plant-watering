@@ -5,8 +5,8 @@ A Sunday checklist for 20 houseplants. Plants due that week are solid, the rest 
 - `public/`: the page. The plant list and schedule are in `plants.js`.
 - `api/log.js`: reads and saves check-offs and notes.
 - `api/voice.js`: turns a recording into check-offs and notes to review. Recordings and transcripts are not stored.
-- `art/draw.py`: draws the plant pictures into `public/art.js`.
-- `art/icon.svg`: the Home Screen icon. `node art/icon.js` renders it to `public/icon.png`. iPhones load it from this repo's `main` branch on GitHub, because the site's own copy is behind the sign-in.
+- `art/draw.py`: draws the plant pictures into `public/art.js` and the Home Screen icon into `art/icon.svg`.
+- `art/icon.svg`: the Home Screen icon, plant 3. `node art/icon.js` renders it to `public/icon.png`. iPhones load it from this repo's `main` branch on GitHub, because the site's own copy is behind the sign-in.
 - `test/page.test.js`: runs the page and server code against a pretend GitHub and Groq. Needs Playwright: `npm test`.
 - `log.json` on the [`data` branch](../../blob/data/log.json): every week's check-offs and notes. It has its own branch so that saving doesn't redeploy the site.
 
