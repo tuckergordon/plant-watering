@@ -44,7 +44,11 @@ function check(edits) {
   return Object.keys(out).length ? out : null;
 }
 
-export async function GET() {
+// A page opened before the plants were renumbered would show and save the wrong ones, so it has to reload
+const outdated = request => new URL(request.url).searchParams.get('v') !== '2';
+
+export async function GET(request) {
+  if (outdated(request)) return reply({ error: 'outdated' }, 409);
   try {
     return reply({ weeks: (await read()).weeks });
   } catch (e) {
@@ -54,6 +58,7 @@ export async function GET() {
 
 export async function POST(request) {
   if (!['same-origin', null].includes(request.headers.get('sec-fetch-site'))) return reply({ error: 'forbidden' }, 403);
+  if (outdated(request)) return reply({ error: 'outdated' }, 409);
   const edits = check((await request.json().catch(() => null))?.edits);
   if (!edits) return reply({ error: 'bad-request' }, 400);
   for (let tries = 0; ; tries++) {

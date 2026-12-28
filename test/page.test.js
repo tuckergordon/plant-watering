@@ -3,13 +3,13 @@ import {createRequire} from 'module';import http from 'http';import fs from 'fs'
 const {chromium}=createRequire(import.meta.url)('playwright'),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../public');
 const log=await import('../api/log.js'),voice=await import('../api/voice.js');
 process.env.GITHUB_TOKEN='gh';
-let data={weeks:{'2026-12-27':{plants:{19:'watered',1:'watered'},note:'¼ cup <b>x</b>'}}},sha='s0',puts=[],clash=false,ghStatus=0,aiStatus=0,signedOut=false,oidc='vt',asked=[];
+let data={weeks:{'2026-12-27':{plants:{2:'watered',20:'watered'},note:'¼ cup <b>x</b>'}}},sha='s0',puts=[],clash=false,ghStatus=0,aiStatus=0,signedOut=false,oidc='vt',asked=[];
 let said='text',answer={plants:[],note:'',unclear:''};
 globalThis.fetch=async(url,o={})=>{
   url=String(url);const j=(b,s=200)=>new Response(JSON.stringify(b),{status:s});
   if(url.startsWith('https://api.github.com/repos/tuckergordon/plants/contents/log.json')){
     assert.equal(o.headers.authorization,'Bearer gh');if(ghStatus)return j({},ghStatus);
-    if(o.method!=='PUT'){const r=j({sha,content:Buffer.from(JSON.stringify(data)).toString('base64').replace(/(.{60})/g,'$1\n')});if(clash){clash=false;sha='other';data.weeks['2027-01-03']={plants:{20:'watered'},note:''}}return r}
+    if(o.method!=='PUT'){const r=j({sha,content:Buffer.from(JSON.stringify(data)).toString('base64').replace(/(.{60})/g,'$1\n')});if(clash){clash=false;sha='other';data.weeks['2027-01-03']={plants:{1:'watered'},note:''}}return r}
     const d=JSON.parse(o.body);if(d.sha!==sha)return j({},409);assert.equal(d.branch,'data');
     data=JSON.parse(Buffer.from(d.content,'base64'));sha='s'+puts.push(d);return j({content:{sha}});
   }
@@ -43,29 +43,34 @@ try{
   if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'/v-top.png'});
 
   // Several edits become one commit; undo and skip stick; an earlier week is untouched
-  await p.click('#p19 .hit');await p.click('#p16 .skip');await p.click('#p18 .hit');await p.click('#p18 .hit');await p.fill('#note','16 damp ¼');await later(1000);await later(5000);await saved();
-  assert.equal(puts.length,1);assert.deepEqual(w(),{note:'16 damp ¼',plants:{16:'skipped',18:'',19:'watered'}});assert.equal(data.weeks['2026-12-27'].note,'¼ cup <b>x</b>');
+  await p.click('#p2 .hit');await p.click('#p5 .skip');await p.click('#p3 .hit');await p.click('#p3 .hit');await p.fill('#note','5 damp ¼');await later(1000);await later(5000);await saved();
+  assert.equal(puts.length,1);assert.deepEqual(w(),{note:'5 damp ¼',plants:{5:'skipped',3:'',2:'watered'}});assert.equal(data.weeks['2026-12-27'].note,'¼ cup <b>x</b>');
   // Another device saves in between: both survive
-  clash=true;await p.click('#p17 .hit');await later(5000);await saved();
-  assert.equal(w().plants[20],'watered');assert.equal(w().plants[17],'watered');
+  clash=true;await p.click('#p4 .hit');await later(5000);await saved();
+  assert.equal(w().plants[1],'watered');assert.equal(w().plants[4],'watered');
   // Failures keep edits, explain themselves, and recover
-  ghStatus=401;await p.click('#p15 .hit');await later(5000);await until(async()=>/token/.test(await text('save')),'token message');ghStatus=0;
-  signedOut=true;await p.click('#p14 .hit');await later(5000);await until(async()=>/signed out/.test(await text('save')),'sign-in message');signedOut=false;
-  await p.reload();await until(async()=>w().plants[14]==='watered','edits after reload');assert.equal(w().plants[15],'watered');
+  ghStatus=401;await p.click('#p6 .hit');await later(5000);await until(async()=>/token/.test(await text('save')),'token message');ghStatus=0;
+  signedOut=true;await p.click('#p7 .hit');await later(5000);await until(async()=>/signed out/.test(await text('save')),'sign-in message');signedOut=false;
+  await p.reload();await until(async()=>w().plants[7]==='watered','edits after reload');assert.equal(w().plants[6],'watered');
+
+  // Edits waiting from before the renumbering are flipped once, and pages that old can't read or save
+  await p.evaluate(()=>localStorage.setItem('plant-pending-v1',JSON.stringify({'2026-12-20':{plants:{20:'watered'}}})));
+  await p.reload();await until(async()=>data.weeks['2026-12-20']?.plants[1]==='watered','old edits flipped');assert.equal(await p.evaluate(()=>localStorage.getItem('plant-pending-v1')),null);
+  assert.equal((await log.GET(new Request(url))).status,409);assert.equal((await log.POST(new Request(url,{method:'POST',body:JSON.stringify({edits:{'2026-12-20':{plants:{20:'watered'}}}})}))).status,409);
 
   // Voice: record, review, fix one, save
   const talk=async()=>{await p.click('#mic');await until(async()=>/Stop/.test(await text('mic')),'recording');await p.waitForTimeout(1300);await p.click('#mic');await until(()=>p.isVisible('#review'),'review')};
   const before=puts.length;
-  said='$12 done, um, 10, no sorry 7 has mushy stems so I skipped it, private chat, and that spiky one';
-  answer={plants:[{n:12,action:'watered'},{n:7,action:'skipped'},{n:5,action:'watered'},{n:99,action:'watered'}],note:'7: mushy stems',unclear:'that spiky one'};
+  said='$9 done, um, 11, no sorry 14 has mushy stems so I skipped it, private chat, and that spiky one';
+  answer={plants:[{n:9,action:'watered'},{n:14,action:'skipped'},{n:16,action:'watered'},{n:99,action:'watered'}],note:'14: mushy stems',unclear:'that spiky one'};
   await talk();assert.equal(puts.length,before,'saved before review');
   assert.equal(await p.locator('#rows .row').count(),3);assert.match(await text('unclear'),/spiky/);
   if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'/v-review.png'});
-  await p.selectOption('select[data-n="5"]','none');const old=w().note||'';await p.click('#keep');await later(50);await until(async()=>w().plants[12]==='watered','voice saved');
-  assert.equal(w().plants[7],'skipped');assert.equal(w().plants[5],undefined);assert.equal(w().note,(old?old+'\n':'')+'7: mushy stems');
+  await p.selectOption('select[data-n="16"]','none');const old=w().note||'';await p.click('#keep');await later(50);await until(async()=>w().plants[9]==='watered','voice saved');
+  assert.equal(w().plants[14],'skipped');assert.equal(w().plants[16],undefined);assert.equal(w().note,(old?old+'\n':'')+'14: mushy stems');
   assert(!JSON.stringify([data,puts.map(x=>Buffer.from(x.content,'base64')+x.message)]).includes('private chat'),'transcript leaked');
   const audio=asked.find(a=>a[0]==='audio'),sys=asked.find(a=>a[0]==='chat')[1][0].content;
-  assert(/^audio\/(webm|mp4)$/.test(audio[1])&&audio[2]>500,String(audio));assert(audio[3].includes('Tall dracaena')&&audio[3].includes('Calathea'));assert.match(sys,/16, Tall dracaena, Living room, yellow, due/);assert.match(sys,/11, .*red, not due/);
+  assert(/^audio\/(webm|mp4)$/.test(audio[1])&&audio[2]>500,String(audio));assert(audio[3].includes('Tall dracaena')&&audio[3].includes('Calathea'));assert.match(sys,/5, Tall dracaena, Living room, yellow, due/);assert.match(sys,/10, .*red, not due/);
   // Discard saves nothing; a failure keeps the recording for another try
   const n=puts.length;await talk();await p.click('#drop');await later(6000);assert.equal(puts.length,n);
   aiStatus=429;await talk();assert.match(await text('rmsg'),/busy.*still here/s);aiStatus=0;await p.click('#again');await until(()=>p.isVisible('#rows .row'),'retry');await p.click('#drop');
@@ -73,7 +78,7 @@ try{
   oidc='';await talk();assert.match(await text('rmsg'),/turned this down/);await p.click('#drop');oidc='vt';
 
   // The API refuses bad input and other sites
-  const post=(b,h={})=>log.POST(new Request(url,{method:'POST',headers:h,body:b}));
+  const post=(b,h={})=>log.POST(new Request(url+'?v=2',{method:'POST',headers:h,body:b}));
   for(const x of['{}','no',{edits:{'2027-01-03':{plants:{1:'<x>'}}}},{edits:{__proto__x:{}}}])assert.equal((await post(typeof x==='string'?x:JSON.stringify(x))).status,400);
   assert.equal((await post('{}',{'sec-fetch-site':'cross-site'})).status,403);
 

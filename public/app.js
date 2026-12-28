@@ -8,14 +8,19 @@ const add=(k,n)=>{const d=day(k);d.setDate(d.getDate()+n);return key(d)};
 const thisSunday=()=>{const d=new Date(),w=d.getDay();d.setDate(d.getDate()+(w<4?-w:7-w));return key(d)}; // Mon-Wed: catch up on last Sunday; Thu on: next one
 const long=k=>day(k).toLocaleDateString('en-US',{month:'long',day:'numeric'}),short=k=>day(k).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 // ---- State: saved weeks, overlaid with edits not saved yet. api/log.js keeps them in the repo.
-const LS='plant-pending-v1';
+const LS='plant-pending-v2',LOG='/api/log?v=2'; // v2: plants were renumbered from 20-1 to 1-20
 let cur=thisSunday(),server={},pend={},loaded=false,busy=false,timer=0,problem='';
 const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 // Keep only what the page understands, whatever the file holds
 const clean=w=>{const o={};for(const[k,v]of Object.entries(obj(w))){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;
   const p={};for(const[n,x]of Object.entries(obj(obj(v).plants)))if(['watered','skipped',''].includes(x))p[n]=x;
   o[k]={plants:p};if(typeof obj(v).note==='string')o[k].note=v.note}return o};
-try{pend=clean(JSON.parse(localStorage.getItem(LS)))}catch{}
+try{
+  pend=clean(JSON.parse(localStorage.getItem(LS)));
+  const v1=clean(JSON.parse(localStorage.getItem('plant-pending-v1'))); // edits left from before the renumbering
+  for(const k in v1)pend[k]={...v1[k],plants:Object.fromEntries(Object.entries(v1[k].plants).map(([n,x])=>[21-n,x])),...pend[k]};
+  localStorage.setItem(LS,JSON.stringify(pend));localStorage.removeItem('plant-pending-v1');
+}catch{}
 const stash=()=>{try{localStorage.setItem(LS,JSON.stringify(pend))}catch{}};
 const week=k=>{const s=server[k]||{},p=pend[k]||{};return{plants:{...s.plants,...p.plants},note:p.note??s.note??''}};
 const say=t=>{if($('save').textContent!==t)$('save').textContent=t};
@@ -32,7 +37,7 @@ async function api(url,o={}){ // a redirect means Vercel wants a new sign-in
 const explain=e=>e.message==='signin'?'You’ve been signed out. Reload the page to sign in. Your taps are kept on this device.':e.message==='github-token'?'GitHub rejected the server’s token. It may have expired: replace GITHUB_TOKEN in Vercel. Your taps are kept on this device.':'';
 async function load(){
   if(busy)return;busy=true;status();
-  try{server=clean((await api('/api/log')).weeks);loaded=true;problem=''}catch(e){problem=explain(e)||'Can’t reach your saved check-offs. Your taps are kept on this device.'}
+  try{server=clean((await api(LOG)).weeks);loaded=true;problem=''}catch(e){problem=explain(e)||'Can’t reach your saved check-offs. Your taps are kept on this device.'}
   busy=false;draw();status();if(Object.keys(pend).length&&!problem)soon(0);
 }
 async function save(){ // everything waiting, in one commit
@@ -42,7 +47,7 @@ async function save(){ // everything waiting, in one commit
   busy=true;status();let wait=0;
   try{
     const sent=structuredClone(pend);
-    server=clean((await api('/api/log',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({edits:sent}),keepalive:document.hidden})).weeks);
+    server=clean((await api(LOG,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({edits:sent}),keepalive:document.hidden})).weeks);
     loaded=true;problem='';
     for(const k in sent){ // keep only edits made while this was saving
       const p=pend[k],left={plants:{}};
