@@ -8,6 +8,12 @@
         "17": "watered",
         "19": "watered"
       }
+    },
+    "2027-01-03": {
+      "note": "",
+      "plants": {
+        "3": "watered"
+      }
     }
   }
 }
