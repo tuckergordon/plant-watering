@@ -15,6 +15,6 @@ A Sunday checklist for 20 houseplants. Plants due that week are solid, the rest 
 
 ## Site
 
-GitHub Pages serves the `main` branch at https://tuckergordon.github.io/plant-watering/, so a push to `main` updates it.
+A push to `main` deploys the page to https://tuckergordon.github.io/plant-watering/ (`.github/workflows/pages.yml`).
 
 To save from a device, open "Connect this device to GitHub" at the bottom of the page and paste a fine-grained access token limited to this repo, with Contents set to "Read and write". The token stays in that browser. Never commit one here. Without a token the page still works, but check-offs stay on that device.
