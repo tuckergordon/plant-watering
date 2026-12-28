@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Sunday plant watering</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17472f">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://raw.githubusercontent.com/tuckergordon/plants/main/public/icon.png; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-title" content="Plants"><!-- iOS fetches this without the sign-in cookie, so it needs a public address -->
@@ -10,7 +11,9 @@
 :root{color-scheme:light dark;--bg:light-dark(#f3f8ea,#0f1f17);--ink:light-dark(#16291e,#eaf3e4);--soft:light-dark(#4c6154,#a9beb0);--card:light-dark(#fff,#1b3226);--line:light-dark(#c9d8c4,#36523f);--band:#17472f;--go:light-dark(#17693c,#7fd39a);--goink:light-dark(#fff,#0f1f17)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+/* iOS paints the area behind the clock with the page background, so that is the header green and #page holds the real one */
+html{background:var(--band)}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;color:var(--ink);font:16px/1.45 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Fredoka,ui-rounded,system-ui,sans-serif;font-weight:600;line-height:1.08;margin:0}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid #ff8a3d;outline-offset:2px}
@@ -26,6 +29,7 @@ nav button{height:44px;min-width:44px;border:0;border-radius:22px;background:#ff
 .bar{height:12px;border-radius:6px;background:#ffffff2e;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#ffd23e;border-radius:6px}
 #count{margin:8px 0 0;font-weight:700}
 #save{min-height:1.45em;color:var(--soft);font-size:14px;margin:0}
+#page{flex:1;background:var(--bg)}
 main.w{padding-top:16px;padding-bottom:40px}
 .tip{margin:0;max-width:68ch}
 section h2{font-size:24px;margin:26px 0 10px}
@@ -66,7 +70,7 @@ summary{min-height:44px;padding-top:10px;cursor:pointer}
 <div class="top"><h1 id="day">Sunday</h1><nav><button id="prev" aria-label="Previous Sunday">←</button><button id="now">This week</button><button id="next" aria-label="Next Sunday">→</button></nav></div>
 <p id="what"></p><div class="bar"><i id="fill"></i></div><p id="count" aria-live="polite"></p>
 </div></header>
-<main class="w">
+<div id="page"><main class="w">
 <p id="save" role="status">Loading your check-offs…</p>
 <p class="tip">Feel the soil first, with a chopstick in big pots. If it’s still damp, skip that plant.</p>
 <div id="list"></div>
@@ -74,7 +78,7 @@ summary{min-height:44px;padding-top:10px;cursor:pointer}
 <textarea id="note" placeholder="Anything odd? Use plant numbers, like “16 was still damp, 7 has mushy stems.”"></textarea>
 <p style="font-size:14px;color:var(--soft);margin:6px 0 0">Notes are saved to a public GitHub repo, so keep them about plants.</p>
 <section id="pastbox" hidden><h2>Past weeks</h2><div id="past"></div></section>
-</main>
+</main></div>
 <button id="mic">Talk</button>
 <dialog id="review" aria-labelledby="rh"><h2 id="rh"></h2>
 <p id="rmsg"></p><div id="got">
