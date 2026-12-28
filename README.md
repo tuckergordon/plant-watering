@@ -1,4 +1,4 @@
-# plant-watering
+# plants
 
 A Sunday checklist for 20 houseplants. Plants due that week are solid, the rest are faded.
 

@@ -7,7 +7,7 @@ let data={weeks:{'2026-12-27':{plants:{19:'watered',1:'watered'},note:'¼ cup <b
 let said='text',answer={plants:[],note:'',unclear:''};
 globalThis.fetch=async(url,o={})=>{
   url=String(url);const j=(b,s=200)=>new Response(JSON.stringify(b),{status:s});
-  if(url.startsWith('https://api.github.com/repos/tuckergordon/plant-watering/contents/log.json')){
+  if(url.startsWith('https://api.github.com/repos/tuckergordon/plants/contents/log.json')){
     assert.equal(o.headers.authorization,'Bearer gh');if(ghStatus)return j({},ghStatus);
     if(o.method!=='PUT'){const r=j({sha,content:Buffer.from(JSON.stringify(data)).toString('base64').replace(/(.{60})/g,'$1\n')});if(clash){clash=false;sha='other';data.weeks['2027-01-03']={plants:{20:'watered'},note:''}}return r}
     const d=JSON.parse(o.body);if(d.sha!==sha)return j({},409);assert.equal(d.branch,'data');

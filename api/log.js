@@ -1,7 +1,8 @@
 // Reads and saves check-offs in log.json on the repo's "data" branch.
 // The repo is public, so everything saved here is too.
 // Sign-in is Vercel Authentication, set to "All Deployments" in the project settings.
-const FILE = 'https://api.github.com/repos/tuckergordon/plant-watering/contents/log.json';
+// Vercel fills in the repo's name at deploy time; GitHub redirects the old one after a rename.
+const FILE = `https://api.github.com/repos/tuckergordon/${process.env.VERCEL_GIT_REPO_SLUG || 'plants'}/contents/log.json`;
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const fail = e => {
@@ -13,7 +14,7 @@ async function github(url, options = {}) {
   const r = await fetch(url, {
     ...options,
     cache: 'no-store',
-    headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${process.env.GITHUB_TOKEN}`, 'user-agent': 'plant-watering' },
+    headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${process.env.GITHUB_TOKEN}`, 'user-agent': 'plants' },
   });
   if (!r.ok) throw Object.assign(new Error(`GitHub answered ${r.status}`), { status: r.status });
   return r.json();

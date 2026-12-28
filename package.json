@@ -1,5 +1,5 @@
 {
-  "name": "plant-watering",
+  "name": "plants",
   "private": true,
   "type": "module",
   "engines": { "node": "22.x" },
