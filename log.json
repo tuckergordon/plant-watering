@@ -1,18 +1,18 @@
 {
   "weeks": {
     "2026-12-27": {
-      "note": "19 was dry.\n17: soil dense, maybe some dampness. Didn't poke holes; the water went right in.\n13 was a little dry, gave it some water.\n1 got a little bit of water, off schedule.\n16 mostly dry, not watered.\n\nStill to check: soil and stems on 7, stem bases on 16, whether 20 has a drainage hole.",
+      "note": "2 was dry.\n4: soil dense, maybe some dampness. Didn't poke holes; the water went right in.\n8 was a little dry, gave it some water.\n20 got a little bit of water, off schedule.\n5 mostly dry, not watered.\n\nStill to check: soil and stems on 14, stem bases on 5, whether 1 has a drainage hole.",
       "plants": {
-        "1": "watered",
-        "13": "watered",
-        "17": "watered",
-        "19": "watered"
+        "2": "watered",
+        "4": "watered",
+        "8": "watered",
+        "20": "watered"
       }
     },
     "2027-01-03": {
       "note": "",
       "plants": {
-        "3": "watered"
+        "18": "watered"
       }
     }
   }
