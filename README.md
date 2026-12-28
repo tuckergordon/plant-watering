@@ -23,6 +23,6 @@ Vercel deploys `main` to https://plants.tuckergordon.dev.
 
 - **Sign-in:** Deployment Protection → Vercel Authentication → All Deployments. The API has no other lock, so this must stay on.
 - **`GITHUB_TOKEN`:** a fine-grained token limited to this repo, with Contents set to "Read and write".
-- **`GROQ_API_KEY`:** for voice.
+- **`GROQ_API_KEY`:** for voice. Not set yet, so the Talk button says voice isn't set up.
 
 Both keys belong in Vercel's environment variables, never in this repo.
