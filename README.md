@@ -2,10 +2,14 @@
 
 A Sunday checklist for 20 houseplants. Plants due that week are solid, the rest are faded.
 
-- `index.html`: the whole page. The plant list (sticker color, water amount, tips) and the schedule are at the top of its script.
-- `art/draw.py`: draws the plant pictures and writes them into `index.html`.
-- `test/page.test.js`: runs the page against a pretend GitHub. Needs Playwright: `node test/page.test.js`.
-- `log.json` on the [`data` branch](../../blob/data/log.json): every week's check-offs and notes. It has its own branch so that saving doesn't rebuild the site.
+- `public/`: the page. The plant list and schedule are in `plants.js`.
+- `api/log.js`: reads and saves check-offs and notes.
+- `api/voice.js`: turns a recording into check-offs and notes to review. Recordings and transcripts are not stored.
+- `art/draw.py`: draws the plant pictures into `public/art.js`.
+- `test/page.test.js`: runs the page and server code against a pretend GitHub and Groq. Needs Playwright: `npm test`.
+- `log.json` on the [`data` branch](../../blob/data/log.json): every week's check-offs and notes. It has its own branch so that saving doesn't redeploy the site.
+
+This repo is public, so keep private details out of the notes and the code.
 
 | Sticker | October to March | April to September |
 |---|---|---|
@@ -15,6 +19,10 @@ A Sunday checklist for 20 houseplants. Plants due that week are solid, the rest 
 
 ## Site
 
-A push to `main` deploys the page to https://tuckergordon.github.io/plant-watering/ (`.github/workflows/pages.yml`).
+Vercel deploys `main` to https://plants.tuckergordon.dev.
 
-To save from a device, open "Connect this device to GitHub" at the bottom of the page and paste a fine-grained access token limited to this repo, with Contents set to "Read and write". The token stays in that browser. Never commit one here. Without a token the page still works, but check-offs stay on that device.
+- **Sign-in:** Deployment Protection → Vercel Authentication → All Deployments. The API has no other lock, so this must stay on.
+- **`GITHUB_TOKEN`:** a fine-grained token limited to this repo, with Contents set to "Read and write".
+- **`GROQ_API_KEY`:** for voice.
+
+Both keys belong in Vercel's environment variables, never in this repo.

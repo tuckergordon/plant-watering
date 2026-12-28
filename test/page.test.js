@@ -1,57 +1,82 @@
-// Runs the page against a pretend GitHub. Needs Playwright: node test/page.test.js
-const {chromium}=require('playwright'),assert=require('assert'),path=require('path');
-(async()=>{
-  const b=await chromium.launch(),url='file://'+path.resolve(__dirname,'../index.html');
-  let log={weeks:{'2026-12-27':{plants:{19:'watered',1:'watered'},note:'¼ cup <b>x</b>'}}},sha='s0',puts=[],clash=false;
-  const open=async(token,opts={})=>{
-    const c=await b.newContext({viewport:{width:390,height:900},...opts}),p=await c.newPage();
-    p.on('pageerror',e=>{throw e});
-    await c.route('https://fonts.*/**',r=>r.abort());
-    await c.route('https://api.github.com/**',async r=>{
-      const q=r.request(),a=q.headers().authorization,h={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};
-      const send=(status,json)=>r.fulfill({status,headers:h,json});
-      if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:h});
-      if(a&&a!=='Bearer good')return send(401,{});
-      if(q.method()==='GET')return send(200,{sha,content:Buffer.from(JSON.stringify(log)).toString('base64').replace(/(.{60})/g,'$1\n')});
-      const d=q.postDataJSON();if(clash){clash=false;sha='other';log.weeks['2027-01-03']={plants:{20:'watered'},note:''}}
-      if(!a)return send(401,{});if(d.sha!==sha)return send(409,{});
-      assert.equal(d.branch,'data');log=JSON.parse(Buffer.from(d.content,'base64'));sha='s'+puts.push(d);send(200,{content:{sha}});
-    });
-    await p.clock.install({time:new Date('2027-01-03T10:00:00')});
-    await p.goto(url);await p.waitForTimeout(150);
-    if(token){await p.click('summary');await p.fill('#token',token);await p.click('#form button');await p.waitForTimeout(150)}
-    return p;
-  };
-  const text=(p,i)=>p.textContent('#'+i),later=async(p,ms)=>{await p.clock.runFor(ms);await p.waitForTimeout(200);await p.clock.runFor(10);await p.waitForTimeout(100)};
+// Runs the page and the real api/ code against a pretend GitHub and Groq. Needs Playwright: npm test
+import {createRequire} from 'module';import http from 'http';import fs from 'fs';import path from 'path';import assert from 'assert';import {fileURLToPath} from 'url';
+const {chromium}=createRequire(import.meta.url)('playwright'),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../public');
+const log=await import('../api/log.js'),voice=await import('../api/voice.js');
+process.env.GITHUB_TOKEN='gh';process.env.GROQ_API_KEY='gq';
+let data={weeks:{'2026-12-27':{plants:{19:'watered',1:'watered'},note:'¼ cup <b>x</b>'}}},sha='s0',puts=[],clash=false,ghStatus=0,groqStatus=0,signedOut=false,asked=[];
+let said='text',answer={plants:[],note:'',unclear:''};
+globalThis.fetch=async(url,o={})=>{
+  url=String(url);const j=(b,s=200)=>new Response(JSON.stringify(b),{status:s});
+  if(url.startsWith('https://api.github.com/repos/tuckergordon/plant-watering/contents/log.json')){
+    assert.equal(o.headers.authorization,'Bearer gh');if(ghStatus)return j({},ghStatus);
+    if(o.method!=='PUT'){const r=j({sha,content:Buffer.from(JSON.stringify(data)).toString('base64').replace(/(.{60})/g,'$1\n')});if(clash){clash=false;sha='other';data.weeks['2027-01-03']={plants:{20:'watered'},note:''}}return r}
+    const d=JSON.parse(o.body);if(d.sha!==sha)return j({},409);assert.equal(d.branch,'data');
+    data=JSON.parse(Buffer.from(d.content,'base64'));sha='s'+puts.push(d);return j({content:{sha}});
+  }
+  assert(url.startsWith('https://api.groq.com/openai/v1/'),url);assert.equal(o.headers.authorization,'Bearer gq');
+  if(groqStatus)return j({},groqStatus);
+  if(url.endsWith('transcriptions')){const f=o.body.get('file');asked.push(['audio',f.name,f.size]);return j({text:said})}
+  const b=JSON.parse(o.body);asked.push(['chat',b.messages]);return j({choices:[{message:{content:JSON.stringify(answer)}}]});
+};
+const srv=http.createServer(async(q,s)=>{
+  const u=new URL(q.url,'http://localhost'),api={'/api/log':log,'/api/voice':voice}[u.pathname];
+  if(api){
+    if(signedOut){s.writeHead(302,{location:'https://vercel.com/sso-api'});return s.end()}
+    const c=[];for await(const x of q)c.push(x);
+    const r=await api[q.method](new Request(u,{method:q.method,headers:q.headers,...(q.method==='POST'&&{body:Buffer.concat(c)})}));
+    s.writeHead(r.status,Object.fromEntries(r.headers));return s.end(await r.text());
+  }
+  const f=path.join(root,u.pathname==='/'?'index.html':u.pathname);if(!fs.existsSync(f)){s.writeHead(404);return s.end()}
+  s.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.png':'image/png'}[path.extname(f)]});s.end(fs.readFileSync(f));
+});
+await new Promise(r=>srv.listen(0,r));const url='http://localhost:'+srv.address().port+'/';
+const b=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
+try{
+  const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,permissions:['microphone']}),p=await c.newPage();
+  p.on('pageerror',e=>{console.error('page error',e);process.exitCode=1});p.on('console',m=>/Content Security|Refused/.test(m.text())&&(console.error(m.text()),process.exitCode=1));
+  await c.route('https://fonts.*/**',r=>r.abort());
+  await p.clock.install({time:new Date('2027-01-03T10:00:00')});await p.goto(url);
+  const text=i=>p.textContent('#'+i),until=async(f,m)=>{for(let i=0;i<60;i++){if(await f())return;await p.waitForTimeout(50)}assert.fail(m+' | '+await text('save')+' | '+await text('rh')+' '+await text('rmsg'))},saved=()=>until(async()=>await text('save')==='All changes saved','not saved');
+  const w=()=>data.weeks['2027-01-03'],later=ms=>p.clock.runFor(ms);
+  await saved();assert.equal(await p.locator('.off').count(),6);assert.equal(await text('count'),'0 of 14 done');assert.match(await text('past'),/¼ cup <b>x<\/b>/);
+  if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'/v-top.png'});
 
-  // No token: saved weeks show, taps stay on the device and survive a reload
-  let p=await open();
-  assert.match(await text(p,'save'),/isn’t connected/);
-  assert.equal(await p.locator('.off').count(),6);assert.equal(await text(p,'count'),'0 of 14 done');
-  assert.match(await text(p,'past'),/¼ cup <b>x<\/b>/);
-  await p.click('#p19 .hit');await later(p,5000);assert.equal(puts.length,0);
-  await p.reload();await p.waitForTimeout(150);assert.equal(await text(p,'count'),'1 of 14 done');
-  // Bad token, then a good one uploads what was waiting
-  await p.click('summary');await p.fill('#token','bad');await p.click('#form button');await p.waitForTimeout(150);
-  assert.match(await text(p,'err'),/didn’t accept/);
-  await p.fill('#token','good');await p.click('#form button');await p.waitForTimeout(150);await later(p,10);
-  assert.equal(log.weeks['2027-01-03'].plants[19],'watered');assert.equal(await text(p,'save'),'All changes saved');
   // Several edits become one commit; undo and skip stick; an earlier week is untouched
-  await p.click('#p16 .skip');await p.click('#p18 .hit');await p.click('#p18 .hit');await p.click('#p11 .hit');await p.fill('#note','16 damp ¼');await later(p,1000);await later(p,5000);
-  assert.equal(puts.length,2);
-  assert.deepEqual(log.weeks['2027-01-03'],{note:'16 damp ¼',plants:{11:'watered',16:'skipped',18:'',19:'watered'}});
-  assert.equal(log.weeks['2026-12-27'].note,'¼ cup <b>x</b>');
-  // Another device saves first: both edits survive
-  clash=true;log.weeks['2027-01-03']={plants:{},note:''};await p.click('#p17 .hit');await later(p,5000);
-  assert.equal(log.weeks['2027-01-03'].plants[20],'watered');assert.equal(log.weeks['2027-01-03'].plants[17],'watered');
-  assert.equal(await text(p,'save'),'All changes saved');
+  await p.click('#p19 .hit');await p.click('#p16 .skip');await p.click('#p18 .hit');await p.click('#p18 .hit');await p.fill('#note','16 damp ¼');await later(1000);await later(5000);await saved();
+  assert.equal(puts.length,1);assert.deepEqual(w(),{note:'16 damp ¼',plants:{16:'skipped',18:'',19:'watered'}});assert.equal(data.weeks['2026-12-27'].note,'¼ cup <b>x</b>');
+  // Another device saves in between: both survive
+  clash=true;await p.click('#p17 .hit');await later(5000);await saved();
+  assert.equal(w().plants[20],'watered');assert.equal(w().plants[17],'watered');
+  // Failures keep edits, explain themselves, and recover
+  ghStatus=401;await p.click('#p15 .hit');await later(5000);await until(async()=>/token/.test(await text('save')),'token message');ghStatus=0;
+  signedOut=true;await p.click('#p14 .hit');await later(5000);await until(async()=>/signed out/.test(await text('save')),'sign-in message');signedOut=false;
+  await p.reload();await until(async()=>w().plants[14]==='watered','edits after reload');assert.equal(w().plants[15],'watered');
 
-  // Schedule
+  // Voice: record, review, fix one, save
+  const talk=async()=>{await p.click('#mic');await until(async()=>/Stop/.test(await text('mic')),'recording');await p.waitForTimeout(1300);await p.click('#mic');await until(()=>p.isVisible('#review'),'review')};
+  const before=puts.length;
+  said='$12 done, um, 10, no sorry 7 has mushy stems so I skipped it, private chat, and that spiky one';
+  answer={plants:[{n:12,action:'watered'},{n:7,action:'skipped'},{n:5,action:'watered'},{n:99,action:'watered'}],note:'7: mushy stems',unclear:'that spiky one'};
+  await talk();assert.equal(puts.length,before,'saved before review');
+  assert.equal(await p.locator('#rows .row').count(),3);assert.match(await text('unclear'),/spiky/);
+  if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'/v-review.png'});
+  await p.selectOption('select[data-n="5"]','none');const old=w().note||'';await p.click('#keep');await later(50);await until(async()=>w().plants[12]==='watered','voice saved');
+  assert.equal(w().plants[7],'skipped');assert.equal(w().plants[5],undefined);assert.equal(w().note,(old?old+'\n':'')+'7: mushy stems');
+  assert(!JSON.stringify([data,puts.map(x=>Buffer.from(x.content,'base64')+x.message)]).includes('private chat'),'transcript leaked');
+  const audio=asked.find(a=>a[0]==='audio'),sys=asked.find(a=>a[0]==='chat')[1][0].content;
+  assert(/\.(webm|m4a)$/.test(audio[1])&&audio[2]>500,String(audio));assert.match(sys,/16, Tall dracaena, Living room, yellow, due/);assert.match(sys,/11, .*red, not due/);
+  // Discard saves nothing; a failure keeps the recording for another try
+  const n=puts.length;await talk();await p.click('#drop');await later(6000);assert.equal(puts.length,n);
+  groqStatus=429;await talk();assert.match(await text('rmsg'),/busy.*still here/s);groqStatus=0;await p.click('#again');await until(()=>p.isVisible('#rows .row'),'retry');await p.click('#drop');
+
+  // The API refuses bad input and other sites
+  const post=(b,h={})=>log.POST(new Request(url,{method:'POST',headers:h,body:b}));
+  for(const x of['{}','no',{edits:{'2027-01-03':{plants:{1:'<x>'}}}},{edits:{__proto__x:{}}}])assert.equal((await post(typeof x==='string'?x:JSON.stringify(x))).status,400);
+  assert.equal((await post('{}',{'sec-fetch-site':'cross-site'})).status,403);
+
   const want={'Jan 3':'greenyellow','Jan 10':'green','Jan 17':'greenyellowred','Jan 24':'green','Jan 31':'greenyellow','Apr 4':'greenyellow','Apr 11':'greenyellowred','Oct 3':'green','Oct 10':'greenyellow','Oct 17':'green','Oct 24':'greenyellowred'};
-  for(let i=0;i<43;i++){const d=(await text(p,'day')).replace('Sunday, ','');if(want[d]){assert.equal(await text(p,'what'),want[d],d);delete want[d]}await p.click('#next')}
-  assert.deepEqual(want,{});
-  if(process.env.SHOT){await p.click('#now');await p.click('summary');await p.screenshot({path:process.env.SHOT+'/top.png'});const q=await open();await q.click('summary');await q.locator('#setup').scrollIntoViewIfNeeded();await q.evaluate(()=>scrollTo(0,1e6));await q.screenshot({path:process.env.SHOT+'/setup.png'});
-    const i=await b.newPage({viewport:{width:180,height:180}});await i.setContent('<body style="margin:0;background:#c5e8c4"><svg style="position:absolute;inset:0" width="180" height="180" viewBox="4 12 112 112"></svg>');
-    await i.evaluate(h=>document.querySelector('svg').innerHTML=h,await q.innerHTML('#p17 .art>svg'));await i.screenshot({path:process.env.SHOT+'/icon.png'})}
-  await b.close();console.log('All passed');
-})().catch(e=>{console.error(e);process.exit(1)});
+  for(let i=0;i<43;i++){const d=(await text('day')).replace('Sunday, ','');if(want[d]){assert.equal(await text('what'),want[d],d);delete want[d]}await p.click('#next')}
+  assert.deepEqual(want,{});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+  if(!process.exitCode)console.log('All passed');
+}catch(e){console.error(e);process.exitCode=1}
+await b.close();srv.close();

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sunday plant watering</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-title" content="Plants"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f8ea,#0f1f17);--ink:light-dark(#16291e,#eaf3e4);--soft:light-dark(#4c6154,#a9beb0);--card:light-dark(#fff,#1b3226);--line:light-dark(#c9d8c4,#36523f);--band:#17472f;--go:light-dark(#17693c,#7fd39a);--goink:light-dark(#fff,#0f1f17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,ui-rounded,system-ui,sans-serif;font-weight:600;line-height:1.08;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #ff8a3d;outline-offset:2px}
+.w{max-width:1240px;margin:auto;padding:0 max(16px,4vw)}
+header{background:var(--band);color:#f4faee;padding:20px 0 22px}
+h1{font-size:clamp(32px,7vw,50px)}
+.top{display:flex;gap:12px;align-items:center;justify-content:space-between}
+nav{display:flex;gap:8px;flex:none}
+nav button{height:44px;min-width:44px;border:0;border-radius:22px;background:#ffffff24;font-weight:700;padding:0 12px}
+#what{font-size:18px;margin:8px 0 14px}
+.dot{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.3em}
+.G{background:#43b365}.Y{background:#ffd23e}.R{background:#ec5b4c}
+.bar{height:12px;border-radius:6px;background:#ffffff2e;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#ffd23e;border-radius:6px}
+#count{margin:8px 0 0;font-weight:700}
+#save{min-height:1.45em;color:var(--soft);font-size:14px;margin:0}
+main.w{padding-top:16px;padding-bottom:40px}
+.tip{margin:0;max-width:68ch}
+section h2{font-size:24px;margin:26px 0 10px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:12px}
+.c{display:flex;flex-direction:column;background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.c.off{opacity:.28}
+.c .hit{display:flex;flex-direction:column;flex:1;border:0;background:none;padding:0;text-align:left;width:100%}
+.art{position:relative;display:block;width:100%;padding:8px 0 4px}
+.aG{background:#c5e8c4}.aY{background:#ffe588}.aR{background:#f8bcb1}
+.art svg{display:block;height:138px;width:100%}
+.num{position:absolute;left:8px;top:8px;min-width:30px;height:30px;line-height:30px;text-align:center;border-radius:15px;font-weight:700;color:#16291e;background:#ffffffd9}
+.tick{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;border:2.5px solid #16291e;background:#ffffffd9;display:grid;place-items:center}
+.tick svg{width:20px;height:20px;display:none}
+.watered .tick{background:#17693c;border-color:#17693c}.watered .tick svg{display:block}
+.watered .art>svg,.skipped .art>svg{opacity:.4}
+.t{display:block;padding:10px 12px 12px}.t b{display:block;line-height:1.2;font-size:17px}.t span{display:block;font-size:14px;margin-top:4px}.t .last{color:var(--soft)}
+.t .do{font-weight:700}
+.skip{min-height:44px;border:0;border-top:1px solid var(--line);background:none;font-weight:600;font-size:14px}
+.skipped .skip{background:var(--line)}
+textarea{width:100%;min-height:130px;font:16px/1.5 inherit;font-family:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;resize:vertical;display:block}
+.nh{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-top:34px}
+.nh h2{margin:0 0 10px}
+.b{min-height:44px;border:0;border-radius:22px;padding:0 18px;background:var(--go);color:var(--goink);font-weight:700}
+#past article{border-top:1px solid var(--line);padding:14px 0}#past p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:70ch}#past h3{font-size:18px}
+main.w{padding-bottom:110px}
+#mic{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);height:58px;padding:0 28px;border:0;border-radius:29px;background:#ff8a3d;color:#1d1206;font-weight:700;font-size:18px;box-shadow:0 4px 18px #0005;white-space:nowrap;z-index:2}
+#mic.rec{background:#c62828;color:#fff}#mic:disabled{opacity:.8}
+dialog{width:min(560px,calc(100vw - 24px));max-height:88dvh;overflow:auto;border:0;border-radius:20px;padding:20px;background:var(--card);color:var(--ink)}dialog::backdrop{background:#0009}
+dialog h2{font-size:26px;margin-bottom:12px}dialog label{font-weight:700;display:block;margin:14px 0 6px}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}
+select{height:44px;font:16px inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:0 8px;flex:none}
+#unclear{background:#ffe588;color:#16291e;border-radius:12px;padding:10px 12px}
+summary{min-height:44px;padding-top:10px;cursor:pointer}
+.acts{display:flex;gap:10px;margin-top:16px}.b.alt{background:none;color:var(--ink);border:2px solid var(--line)}
+[hidden]{display:none!important}
+</style></head><body>
+<header><div class="w">
+<div class="top"><h1 id="day">Sunday</h1><nav><button id="prev" aria-label="Previous Sunday">←</button><button id="now">This week</button><button id="next" aria-label="Next Sunday">→</button></nav></div>
+<p id="what"></p><div class="bar"><i id="fill"></i></div><p id="count" aria-live="polite"></p>
+</div></header>
+<main class="w">
+<p id="save" role="status">Loading your check-offs…</p>
+<p class="tip">Feel the soil first, with a chopstick in big pots. If it’s still damp, skip that plant.</p>
+<div id="list"></div>
+<div class="nh"><h2><label for="note">Notes for this week</label></h2></div>
+<textarea id="note" placeholder="Anything odd? Use plant numbers, like “16 was still damp, 7 has mushy stems.”"></textarea>
+<p style="font-size:14px;color:var(--soft);margin:6px 0 0">Notes are saved to a public GitHub repo, so keep them about plants.</p>
+<section id="pastbox" hidden><h2>Past weeks</h2><div id="past"></div></section>
+</main>
+<button id="mic">Talk</button>
+<dialog id="review" aria-labelledby="rh"><h2 id="rh"></h2>
+<p id="rmsg"></p><div id="got">
+<p id="unclear" hidden></p><div id="rows"></div>
+<label for="rnote">Notes to add (public on GitHub)</label><textarea id="rnote"></textarea>
+<details><summary>What I heard (not saved)</summary><p id="heard"></p></details></div>
+<div class="acts"><button class="b" id="keep">Save</button><button class="b" id="again">Try again</button><button class="b alt" id="drop">Discard</button></div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body></html>
