@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Sunday plant watering</title>
-<meta name="claude:search" content="A weekly plant watering checklist. Each Sunday it shows 20 illustrated houseplants in walking order: plants due for water are solid and the rest are faded. Tap a plant to check it off, skip damp ones, and type or dictate notes for the week. Also a plant care tracker, watering schedule or chore list.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-title" content="Plants"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3f8ea,#0f1f17);--ink:light-dark(#16291e,#eaf3e4);--soft:light-dark(#4c6154,#a9beb0);--card:light-dark(#fff,#1b3226);--line:light-dark(#c9d8c4,#36523f);--band:#17472f;--go:light-dark(#17693c,#7fd39a);--goink:light-dark(#fff,#0f1f17)}
@@ -45,7 +47,10 @@ section h2{font-size:24px;margin:26px 0 10px}
 textarea{width:100%;min-height:130px;font:16px/1.5 inherit;font-family:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;resize:vertical;display:block}
 .nh{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-top:34px}
 .nh h2{margin:0 0 10px}
-#mic{min-height:44px;border:0;border-radius:22px;padding:0 18px;background:var(--go);color:var(--goink);font-weight:700;margin-bottom:8px}
+details{border-top:1px solid var(--line);margin-top:34px;padding-top:14px}summary{font-weight:700;cursor:pointer;min-height:44px}
+details li{margin:6px 0}details a{color:var(--go)}
+input{width:100%;max-width:420px;height:48px;font:16px inherit;font-family:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:0 12px;display:block;margin:6px 0 10px}
+.b{min-height:44px;border:0;border-radius:22px;padding:0 18px;background:var(--go);color:var(--goink);font-weight:700}
 #past article{border-top:1px solid var(--line);padding:14px 0}#past p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:70ch}#past h3{font-size:18px}
 [hidden]{display:none!important}
 </style></head><body>
@@ -57,9 +62,20 @@ textarea{width:100%;min-height:130px;font:16px/1.5 inherit;font-family:inherit;c
 <p id="save" role="status">Loading your check-offs…</p>
 <p class="tip">Feel the soil first, with a chopstick in big pots. If it’s still damp, skip that plant.</p>
 <div id="list"></div>
-<div class="nh"><h2><label for="note">Notes for this week</label></h2><button id="mic" hidden>Dictate</button></div>
+<div class="nh"><h2><label for="note">Notes for this week</label></h2></div>
 <textarea id="note" placeholder="Anything odd? Use plant numbers, like “16 was still damp, 7 has mushy stems.”"></textarea>
 <section id="pastbox" hidden><h2>Past weeks</h2><div id="past"></div></section>
+<details id="setup"><summary id="setupt">Connect this device to GitHub</summary>
+<div id="off">
+<p>Check-offs and notes are saved to your GitHub repo. That takes an access token, once per device.</p>
+<ol><li><a href="https://github.com/settings/personal-access-tokens/new?name=Plant+watering+page&amp;target_name=tuckergordon&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener">Create a token on GitHub</a>.</li>
+<li>Under repository access, choose “Only select repositories” and pick plant-watering.</li>
+<li>Under permissions, check that Contents is “Read and write”. Nothing else is needed.</li>
+<li>Copy the token and paste it here.</li></ol>
+<form id="form"><label for="token">Access token</label><input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="b">Connect</button></form>
+<p id="err" role="alert"></p></div>
+<div id="on" hidden><p>This device is connected. The token is kept in this browser and only sent to GitHub.</p><button class="b" id="forget">Disconnect this device</button></div>
+</details>
 </main>
 <script>
 {
@@ -100,41 +116,69 @@ function due(k){
   return mod(2)?'G':mod(4)===2?'GYR':'GY';
 }
 const long=k=>day(k).toLocaleDateString('en-US',{month:'long',day:'numeric'}),short=k=>day(k).toLocaleDateString('en-US',{month:'short',day:'numeric'});
-// ---- State: server weeks, overlaid with edits not saved yet
-let cur=thisSunday(),db=null,loaded=false,dead=false,server={},pend={},busy=false,retry;
-const LS='plant-pending-v1';
-try{pend=JSON.parse(localStorage.getItem(LS))||{}}catch{}
+// ---- State: saved weeks, overlaid with edits not saved yet
+// Saved in log.json on the repo's "data" branch, so check-offs don't rebuild the site.
+const FILE='https://api.github.com/repos/tuckergordon/plant-watering/contents/log.json',BRANCH='data';
+const LS='plant-pending-v1',TK='plant-token';
+let cur=thisSunday(),server={},pend={},sha=null,loaded=false,token='',busy=false,timer=0,problem='';
+const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+// Keep only what the page understands, whatever the file holds
+const clean=w=>{const o={};for(const[k,v]of Object.entries(obj(w))){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;
+  const p={};for(const[n,x]of Object.entries(obj(obj(v).plants)))if(['watered','skipped',''].includes(x))p[n]=x;
+  o[k]={plants:p};if(typeof obj(v).note==='string')o[k].note=v.note}return o};
+try{pend=clean(JSON.parse(localStorage.getItem(LS)))}catch{}
+try{token=localStorage.getItem(TK)||''}catch{}
 const stash=()=>{try{localStorage.setItem(LS,JSON.stringify(pend))}catch{}};
 const week=k=>{const s=server[k]||{},p=pend[k]||{};return{plants:{...s.plants,...p.plants},note:p.note??s.note??''}};
 const say=t=>{if($('save').textContent!==t)$('save').textContent=t};
-function edit(k,patch){
-  const p=pend[k]||{};pend[k]={...p,...patch,...(patch.plants?{plants:{...p.plants,...patch.plants}}:{})};
-  stash();flush();
+const merge=(a,b)=>({...a,...b,plants:{...a?.plants,...b?.plants}});
+function edit(k,patch){pend[k]=merge(pend[k],patch);stash();soon(4000)}
+function soon(ms){clearTimeout(timer);timer=setTimeout(save,ms);status()}
+const enc=t=>{let b='';for(const c of new TextEncoder().encode(t))b+=String.fromCharCode(c);return btoa(b)};
+const dec=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const api=(url,o={})=>fetch(url,{cache:'no-store',...o,headers:{Accept:'application/vnd.github+json',...(token?{Authorization:'Bearer '+token}:{})}});
+async function fetchLog(){
+  const r=await api(FILE+'?ref='+BRANCH);
+  if(!r.ok)throw r.status;
+  const j=await r.json();server=clean(JSON.parse(dec(j.content)).weeks);sha=j.sha;loaded=true;
 }
-async function flush(){
-  if(busy||!db||!loaded||dead)return status();
-  const k=Object.keys(pend)[0];if(!k)return status();
-  busy=true;status();const sent=pend[k],ref=db.doc('weeks/'+k);let ok=false;
+const explain=e=>e===401?'GitHub rejected the token. It may have expired: disconnect and add a new one below.':e===403||e===404?(token?'GitHub won’t let this token save. Check that it covers plant-watering with Contents set to “Read and write”.':'Can’t load saved check-offs right now.'):'';
+async function load(){ // refresh from GitHub
+  if(busy)return;busy=true;status();
+  try{await fetchLog();problem=''}catch(e){problem=explain(e)||'Can’t reach GitHub. Your taps are kept on this device.'}
+  busy=false;draw();status();if(Object.keys(pend).length&&token&&!problem)soon(0);
+}
+async function save(){ // one commit for everything waiting
+  clearTimeout(timer);timer=0;
+  if(!token||!Object.keys(pend).length)return status();
+  if(busy)return soon(1000);
+  busy=true;status();let wait=0;
   try{
-    try{await ref.update(sent)}
-    catch(e){if(e?.code!=='invalid_argument')throw e;
-      if((await ref.get()).exists)throw e;await ref.set({plants:{},note:'',...sent})}
-    ok=true;
-    const s=server[k]||{};server[k]={...s,...sent,plants:{...s.plants,...sent.plants}};
-    const p=pend[k],left={};
-    if(p.note!==undefined&&p.note!==sent.note)left.note=p.note;
-    for(const[n,v]of Object.entries(p.plants||{}))if(sent.plants?.[n]!==v)(left.plants??={})[n]=v;
-    if(Object.keys(left).length)pend[k]=left;else delete pend[k];
-    stash();
-  }catch(e){clearTimeout(retry);retry=setTimeout(flush,8000)}
-  busy=false;if(ok&&Object.keys(pend).length)flush();else status(!ok);
+    for(let i=0;;i++){
+      if(!sha||i)await fetchLog();
+      const sent=structuredClone(pend),all={...server};
+      for(const k in sent)all[k]=merge({note:'',...all[k]},sent[k]);
+      const weeks=Object.fromEntries(Object.entries(all).sort(([a],[b])=>a<b?-1:1));
+      const r=await api(FILE,{method:'PUT',keepalive:document.hidden,body:JSON.stringify({message:'Log plants for '+Object.keys(sent).join(', '),branch:BRANCH,sha,content:enc(JSON.stringify({weeks},null,2)+'\n')})});
+      if(r.status===409&&i<3)continue; // another device saved first: reread, merge, retry
+      if(!r.ok)throw r.status;
+      server=weeks;sha=(await r.json()).content.sha;loaded=true;problem='';
+      for(const k in sent){ // keep only edits made while this was saving
+        const p=pend[k],left={plants:{}};
+        if(p.note!==undefined&&p.note!==sent[k].note)left.note=p.note;
+        for(const n in p.plants)if(p.plants[n]!==sent[k].plants[n])left.plants[n]=p.plants[n];
+        if(left.note!==undefined||Object.keys(left.plants).length)pend[k]=left;else delete pend[k];
+      }
+      stash();if(Object.keys(pend).length)wait=2000;break;
+    }
+  }catch(e){problem=explain(e);if(!problem){problem='Not saved yet. Trying again…';wait=15000}}
+  busy=false;draw();status();if(wait)soon(wait);
 }
-function status(failed){
-  if(dead)say('Can’t reach saved data. Changes are kept on this device only; reopen the page to try again.');
-  else if(!loaded)say('Loading your check-offs…');
-  else if(failed)say('Not saved yet. Trying again…');
-  else say(Object.keys(pend).length?'Saving…':'All changes saved');
+function status(){
+  const n=Object.keys(pend).length;
+  say(problem||(!token?(n?'Kept on this device only. Connect to GitHub below to save it.':'This device isn’t connected to GitHub yet. Set it up below.'):!loaded?'Loading your check-offs…':n?'Saving…':'All changes saved'));
 }
+function connected(){$('off').hidden=!!token;$('on').hidden=!token;$('setupt').textContent=token?'GitHub connection':'Connect this device to GitHub'}
 // ---- Drawing: cards are built once and patched
 const cards={};
 let html='',room='';
@@ -180,35 +224,19 @@ let typing;
 const saveNote=()=>{clearTimeout(typing);typing=0;const k=$('note').dataset.k;if($('note').value!==week(k).note)edit(k,{note:$('note').value})};
 $('note').addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(saveNote,700)});
 $('note').addEventListener('blur',saveNote);
-addEventListener('pagehide',saveNote);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNote()});
-const go=k=>{saveNote();stopMic();cur=k;draw()};
+addEventListener('pagehide',()=>{saveNote();save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){saveNote();save()}else load()});
+const go=k=>{saveNote();cur=k;draw()};
 $('prev').onclick=()=>go(add(cur,-7));$('next').onclick=()=>go(add(cur,7));$('now').onclick=()=>go(thisSunday());
-// ---- Dictation button, where the app offers it. On a phone the keyboard's own mic does the job.
-let mic=null,live=false;
-const stopMic=()=>{if(live)mic.stop().catch(()=>{})};
-const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
-use('dictation').then(d=>{
-  if(!d)return;mic=d;$('mic').hidden=false;let k;
-  d.onFinal(({text})=>{const t=text.trim();if(!t)return;
-    if(k===cur){const n=$('note');n.value+=(n.value&&!/\s$/.test(n.value)?' ':'')+t;saveNote()}
-    else{const o=week(k).note;edit(k,{note:o+(o?' ':'')+t})}});
-  d.onState(({state})=>{live=state!=='idle';$('mic').textContent=live?'Stop':'Dictate'});
-  $('mic').onclick=()=>{if(live)return stopMic();k=cur;d.start().catch(e=>{if(e?.code==='not_granted')$('mic').hidden=true})};
+// ---- GitHub connection
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();const t=$('token').value.trim();if(!t)return;
+  $('err').textContent='';token=t;
+  try{await fetchLog()}catch(x){token='';$('err').textContent=x===401?'GitHub didn’t accept that token. Copy it again and retry.':'Couldn’t reach the repo with that token. Check that it covers plant-watering.';return}
+  try{localStorage.setItem(TK,t)}catch{}
+  $('token').value='';problem='';connected();$('setup').open=false;draw();soon(0);
 });
-// ---- Database
-const slow=setTimeout(()=>{if(!loaded&&!dead)say('Still can’t reach your saved check-offs. Anything you tap is kept on this device until it can.')},10000);
-use('db').then(x=>{
-  if(!x){dead=true;clearTimeout(slow);return status()}
-  db=x;
-  db.collection('weeks').onSnapshot(s=>{
-    const m={};for(const d of s.docs)m[d.id]=d.data();server=m;
-    if(!s.metadata.fromCache&&!loaded){loaded=true;clearTimeout(slow);flush()}
-    draw();
-  },()=>{dead=true;clearTimeout(slow);status()});
-});
-const hot=window.claude?.hot;
-hot?.snapshot?.(()=>{saveNote();return{cur}});
-const start=d=>{if(/^\d{4}-\d\d-\d\d$/.test(d?.cur))cur=d.cur;draw()};
-draw();if(hot?.ready)hot.ready(start);else if(hot?.data)start(hot.data);
+$('forget').onclick=()=>{token='';problem='';try{localStorage.removeItem(TK)}catch{}connected();status()};
+connected();draw();load();
 }
 </script></body></html>

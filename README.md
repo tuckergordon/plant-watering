@@ -4,8 +4,8 @@ A Sunday checklist for 20 houseplants. Plants due that week are solid, the rest 
 
 - `index.html`: the whole page. The plant list (sticker color, water amount, tips) and the schedule are at the top of its script.
 - `art/draw.py`: draws the plant pictures and writes them into `index.html`.
-- `test/page.test.js`: prints schedule dates and check-off results from a browser run. Needs Playwright: `node test/page.test.js`.
-- `notes/`: weekly notes, one file per Sunday.
+- `test/page.test.js`: runs the page against a pretend GitHub. Needs Playwright: `node test/page.test.js`.
+- `log.json` on the [`data` branch](../../blob/data/log.json): every week's check-offs and notes. It has its own branch so that saving doesn't rebuild the site.
 
 | Sticker | October to March | April to September |
 |---|---|---|
@@ -13,4 +13,8 @@ A Sunday checklist for 20 houseplants. Plants due that week are solid, the rest 
 | Yellow | Every 2 weeks | Every Sunday |
 | Red | Every 4 weeks | Every 2 weeks |
 
-The live page is a private Claude artifact: https://claude.ai/artifact/A5T9aTeurDi5FEs36Sq3Ue. Its check-offs and notes are stored with the artifact, not in this repo. Opened from here, the page keeps them only in that browser. Changes to `index.html` don't reach the live page until it is updated there.
+## Site
+
+GitHub Pages serves the `main` branch at https://tuckergordon.github.io/plant-watering/, so a push to `main` updates it.
+
+To save from a device, open "Connect this device to GitHub" at the bottom of the page and paste a fine-grained access token limited to this repo, with Contents set to "Read and write". The token stays in that browser. Never commit one here. Without a token the page still works, but check-offs stay on that device.
