@@ -23,6 +23,6 @@ Vercel deploys `main` to https://plants.tuckergordon.dev.
 
 - **Sign-in:** Deployment Protection → Vercel Authentication → All Deployments. The API has no other lock, so this must stay on.
 - **`GITHUB_TOKEN`:** a fine-grained token limited to this repo, with Contents set to "Read and write".
-- **Voice:** runs through Vercel's AI Gateway and needs no key. The deployment signs in with its own OIDC token, so OIDC must stay on in the project settings. It uses the free monthly credit. Buying credits ends the free credit, so don't. The two models are named at the top of `api/voice.js`.
+- **Voice:** runs through Vercel's AI Gateway and needs no key. The deployment signs in with its own OIDC token, so OIDC must stay on in the project settings. It uses the free monthly credit, which Vercel unlocks only once a card is on file. Buying credits ends the free credit, so don't. The two models are named at the top of `api/voice.js`.
 
 The token belongs in Vercel's environment variables, never in this repo.
