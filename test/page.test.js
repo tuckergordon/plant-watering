@@ -1,9 +1,9 @@
-// Runs the page and the real api/ code against a pretend GitHub and Groq. Needs Playwright: npm test
+// Runs the page and the real api/ code against a pretend GitHub and AI Gateway. Needs Playwright: npm test
 import {createRequire} from 'module';import http from 'http';import fs from 'fs';import path from 'path';import assert from 'assert';import {fileURLToPath} from 'url';
 const {chromium}=createRequire(import.meta.url)('playwright'),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../public');
 const log=await import('../api/log.js'),voice=await import('../api/voice.js');
-process.env.GITHUB_TOKEN='gh';process.env.GROQ_API_KEY='gq';
-let data={weeks:{'2026-12-27':{plants:{19:'watered',1:'watered'},note:'¼ cup <b>x</b>'}}},sha='s0',puts=[],clash=false,ghStatus=0,groqStatus=0,signedOut=false,asked=[];
+process.env.GITHUB_TOKEN='gh';
+let data={weeks:{'2026-12-27':{plants:{19:'watered',1:'watered'},note:'¼ cup <b>x</b>'}}},sha='s0',puts=[],clash=false,ghStatus=0,aiStatus=0,signedOut=false,oidc='vt',asked=[];
 let said='text',answer={plants:[],note:'',unclear:''};
 globalThis.fetch=async(url,o={})=>{
   url=String(url);const j=(b,s=200)=>new Response(JSON.stringify(b),{status:s});
@@ -13,17 +13,18 @@ globalThis.fetch=async(url,o={})=>{
     const d=JSON.parse(o.body);if(d.sha!==sha)return j({},409);assert.equal(d.branch,'data');
     data=JSON.parse(Buffer.from(d.content,'base64'));sha='s'+puts.push(d);return j({content:{sha}});
   }
-  assert(url.startsWith('https://api.groq.com/openai/v1/'),url);assert.equal(o.headers.authorization,'Bearer gq');
-  if(groqStatus)return j({},groqStatus);
-  if(url.endsWith('transcriptions')){const f=o.body.get('file');asked.push(['audio',f.name,f.size]);return j({text:said})}
-  const b=JSON.parse(o.body);asked.push(['chat',b.messages]);return j({choices:[{message:{content:JSON.stringify(answer)}}]});
+  assert(url.startsWith('https://ai-gateway.vercel.sh/'),url);assert.equal(o.headers.authorization,'Bearer vt');
+  if(aiStatus)return j({},aiStatus);
+  const b=JSON.parse(o.body);
+  if(url.endsWith('/v4/ai/transcription-model')){assert.equal(o.headers['ai-model-id'],'google/gemini-transcribe-1');asked.push(['audio',b.mediaType,Buffer.from(b.audio,'base64').length,b.providerOptions.google.customVocabulary]);return j({text:said})}
+  assert(url.endsWith('/v1/chat/completions'),url);asked.push(['chat',b.messages]);return j({choices:[{message:{content:JSON.stringify(answer)}}]});
 };
 const srv=http.createServer(async(q,s)=>{
   const u=new URL(q.url,'http://localhost'),api={'/api/log':log,'/api/voice':voice}[u.pathname];
   if(api){
     if(signedOut){s.writeHead(302,{location:'https://vercel.com/sso-api'});return s.end()}
     const c=[];for await(const x of q)c.push(x);
-    const r=await api[q.method](new Request(u,{method:q.method,headers:q.headers,...(q.method==='POST'&&{body:Buffer.concat(c)})}));
+    const r=await api[q.method](new Request(u,{method:q.method,headers:{...q.headers,...(oidc&&{'x-vercel-oidc-token':oidc})},...(q.method==='POST'&&{body:Buffer.concat(c)})}));
     s.writeHead(r.status,Object.fromEntries(r.headers));return s.end(await r.text());
   }
   const f=path.join(root,u.pathname==='/'?'index.html':u.pathname);if(!fs.existsSync(f)){s.writeHead(404);return s.end()}
@@ -64,10 +65,12 @@ try{
   assert.equal(w().plants[7],'skipped');assert.equal(w().plants[5],undefined);assert.equal(w().note,(old?old+'\n':'')+'7: mushy stems');
   assert(!JSON.stringify([data,puts.map(x=>Buffer.from(x.content,'base64')+x.message)]).includes('private chat'),'transcript leaked');
   const audio=asked.find(a=>a[0]==='audio'),sys=asked.find(a=>a[0]==='chat')[1][0].content;
-  assert(/\.(webm|m4a)$/.test(audio[1])&&audio[2]>500,String(audio));assert.match(sys,/16, Tall dracaena, Living room, yellow, due/);assert.match(sys,/11, .*red, not due/);
+  assert(/^audio\/(webm|mp4)$/.test(audio[1])&&audio[2]>500,String(audio));assert(audio[3].includes('Tall dracaena')&&audio[3].includes('Calathea'));assert.match(sys,/16, Tall dracaena, Living room, yellow, due/);assert.match(sys,/11, .*red, not due/);
   // Discard saves nothing; a failure keeps the recording for another try
   const n=puts.length;await talk();await p.click('#drop');await later(6000);assert.equal(puts.length,n);
-  groqStatus=429;await talk();assert.match(await text('rmsg'),/busy.*still here/s);groqStatus=0;await p.click('#again');await until(()=>p.isVisible('#rows .row'),'retry');await p.click('#drop');
+  aiStatus=429;await talk();assert.match(await text('rmsg'),/busy.*still here/s);aiStatus=0;await p.click('#again');await until(()=>p.isVisible('#rows .row'),'retry');await p.click('#drop');
+  for(const[s,m]of[[402,/free voice credit/],[403,/turned this down/],[500,/Couldn’t reach/]]){aiStatus=s;await talk();assert.match(await text('rmsg'),m);await p.click('#drop')}aiStatus=0;
+  oidc='';await talk();assert.match(await text('rmsg'),/turned this down/);await p.click('#drop');oidc='vt';
 
   // The API refuses bad input and other sites
   const post=(b,h={})=>log.POST(new Request(url,{method:'POST',headers:h,body:b}));

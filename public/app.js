@@ -131,7 +131,7 @@ async function understand(){
     if(clip.size>4.2e6)throw Error('too-long');
     result=await api('/api/voice?week='+week0,{method:'POST',headers:{'content-type':clip.type.split(';')[0]},body:clip});
     clip=null;review();
-  }catch(e){show('That didn’t work',explain(e)||({'too-long':'That recording was too long to send. Try shorter ones.','no-key':'Voice isn’t set up yet: add GROQ_API_KEY in Vercel.','busy':'The voice service is busy or over its free limit. Wait a minute and try again.'}[e.message]||'Couldn’t reach the voice service.')+(e.message==='too-long'?'':' Your recording is still here.'),e.message!=='too-long')}
+  }catch(e){show('That didn’t work',explain(e)||({'too-long':'That recording was too long to send. Try shorter ones.','gateway':'Vercel’s AI Gateway turned this down. Check that it’s set up under AI Gateway in Vercel.','credit':'This month’s free voice credit is used up. You can still tap plants and type notes.','busy':'The voice service is busy. Wait a minute and try again.'}[e.message]||'Couldn’t reach the voice service.')+(e.message==='too-long'?'':' Your recording is still here.'),e.message!=='too-long')}
   micLabel('Talk');
 }
 function show(title,msg,retry){$('rh').textContent=title;$('rmsg').textContent=msg;$('rmsg').hidden=false;$('got').hidden=true;$('keep').hidden=true;$('again').hidden=!retry;$('drop').textContent=retry?'Discard':'Close';if(!$('review').open)$('review').showModal()}
